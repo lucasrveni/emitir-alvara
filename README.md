@@ -1,77 +1,145 @@
 # Emitir Alvará
 
-Avaliação 2 – FACET-SNP-310 – Frameworks Modernos para Desenvolvimento de Sistemas (2026.2)
+FACET-SNP-310 – Trabalho Final (2026.2)
 
 ## Integrantes
 
 - Lucas da Rosa – @lucasrveni
 
-## Tema
+## Tema, entidades e funcionalidades
 
-Sistema simples para uma prefeitura controlar os alvarás que emite: funcionamento, construção, reforma, sanitário, eventos e publicidade.
+Sistema para uma prefeitura controlar os alvarás que emite (funcionamento, construção, reforma, sanitário, eventos, publicidade...).
 
-Cada **alvará** guarda:
+O projeto tem duas partes:
 
-| Campo | Tipo | Componente |
+- `frontend/`: Vue 3 + Vite, Vue Router, Pinia, Vuetify, vee-validate e Axios
+- `backend/`: Node.js + Express, MySQL (mysql2/promise), JWT (jsonwebtoken) e bcrypt
+
+### Entidades
+
+**tipos_alvara** (secundária)
+
+| Campo | Tipo |
+|---|---|
+| id | INT (PK) |
+| nome | VARCHAR(60) |
+| descricao | VARCHAR(255) |
+| validade_meses | INT |
+
+**alvaras** (principal, cada alvará pertence a um tipo)
+
+| Campo | Tipo | Componente no formulário |
 |---|---|---|
-| Requerente (nome ou razão social) | texto | `v-text-field` |
-| CPF ou CNPJ | texto | `v-text-field` |
-| Tipo de alvará | seleção | `v-select` |
-| Valor da taxa | número | `v-text-field` (number) |
-| Data de emissão | data | `v-text-field` (date) |
-| Ativo | booleano | `v-switch` |
-| CEP, logradouro e bairro | texto | `v-text-field` |
-| Estado e município | seleção | `v-autocomplete` |
+| id | INT (PK) | |
+| requerente | VARCHAR(100) | `v-text-field` |
+| documento (CPF/CNPJ) | VARCHAR(18) | `v-text-field` |
+| tipo_id | INT (FK → tipos_alvara) | `v-select` carregado da API |
+| valor_taxa | DECIMAL(10,2) | `v-text-field` (number) |
+| data_emissao | DATE | `v-text-field` (date) |
+| ativo | BOOLEAN | `v-switch` |
+| cep, logradouro, bairro | VARCHAR | `v-text-field` |
+| uf, municipio | VARCHAR | `v-autocomplete` |
 
-## Funcionalidades
+Também tem a tabela **usuarios** (nome, e-mail e hash da senha) usada no login.
 
-- **CRUD de alvarás** (`/alvaras`): tabela com todos os registros e botões de editar e excluir em cada linha. O cadastro e a edição usam um formulário em diálogo, validado com vee-validate e com mensagens em português. Antes de excluir, o sistema pede confirmação. Depois de salvar ou excluir, aparece um aviso (snackbar).
-- **Página de consulta com filtros** (`/consulta`): mostra todos os alvarás em cards, com todos os campos formatados (datas, valores em reais e situação). Tem:
-  - busca geral por requerente, CPF/CNPJ, tipo, endereço, CEP e município, sem diferenciar maiúsculas, minúsculas e acentos;
-  - filtro por tipo de alvará e por estado;
-  - filtro por situação (ativos ou inativos);
-  - faixa de valor da taxa (de/até);
-  - período de emissão (de/até);
-  - botão para limpar todos os filtros, contador de resultados e aviso quando nada é encontrado.
+### Funcionalidades
 
-  Os filtros funcionam juntos, num `computed`.
-- **APIs consumidas com Axios**:
-  - [ViaCEP](https://viacep.com.br): ao digitar o CEP, o formulário preenche logradouro, bairro, estado e município sozinho;
-  - [IBGE Localidades](https://servicodados.ibge.gov.br/api/docs/localidades): carrega a lista de estados e, depois de escolher o estado, os municípios.
+- Tela de login. Sem estar logado, qualquer tela privada (mesmo digitando a URL) volta para o login.
+- O token fica salvo no `localStorage`, então depois de dar F5 o usuário continua logado enquanto o token for válido (1h). Se a API responder 401/403, a sessão é encerrada e volta para o login.
+- Barra superior mostra quem está logado e o botão Sair.
+- **Gerenciar alvarás** (`/alvaras`): `v-data-table` com os dados da API, cadastro e edição em diálogo (validação com vee-validate), confirmação antes de excluir e snackbar de sucesso/erro. Filtros por requerente/CPF, tipo e situação, que são enviados para a API.
+- **Consultar alvarás** (`/consulta`): cards com os alvarás e mais filtros (tipo, estado, situação, faixa de valor e período de emissão), todos enviados como query string.
+- **Tipos de alvará** (`/tipos`): CRUD completo dos tipos, com busca por nome. Não deixa excluir um tipo que ainda tem alvará.
+- **APIs públicas**: [ViaCEP](https://viacep.com.br) preenche o endereço pelo CEP e o [IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) carrega estados e municípios. As duas mostram carregamento e avisam quando dá erro.
 
-  As duas APIs mostram indicador de carregamento e avisam quando o CEP não existe ou quando falta conexão.
-- **Dados compartilhados e salvos no navegador**: o CRUD e a consulta leem a mesma lista, que fica em `src/services/storage.ts` e é gravada no `localStorage`. Na primeira vez que o sistema abre, ele já vem com 5 alvarás de exemplo.
+## Autenticação
+
+Opção A (JWT próprio).
+
+- `POST /login` confere o e-mail e a senha na tabela `usuarios`. A senha é guardada com hash do bcrypt.
+- O token é gerado com o `JWT_SECRET` do `.env` e expira em 1h (`JWT_EXPIRES_IN`).
+- O middleware `backend/middlewares/verifyToken.js` é aplicado em todas as rotas de `/tipos` e `/alvaras`. Sem token, com cabeçalho mal formado, token inválido ou expirado a resposta é 401.
+
+Usuário de teste (fictício), já criado pelo `schema.sql`:
+
+- E-mail: `admin@prefeitura.com`
+- Senha: `123456`
+
+Para criar outro usuário:
+
+```bash
+curl -X POST http://localhost:3000/usuarios \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Maria Souza","email":"maria@teste.com","senha":"abc123"}'
+```
+
+## Como executar
+
+Precisa ter Node.js (versão 20 ou mais nova) e MySQL instalados.
+
+1. Banco: `mysql -u USUARIO -p < backend/schema.sql`
+2. Back-end: `cd backend && cp .env.example .env && npm install && npm run dev`
+3. Front-end: `cd frontend && cp .env.example .env && npm install && npm run dev`
+
+No `backend/.env` é preciso colocar o usuário e a senha do MySQL (`DB_USER` e `DB_PASSWORD`) e trocar o `JWT_SECRET`.
+
+A API roda em http://localhost:3000 e o front em http://localhost:5173.
+
+## Rotas da API
+
+| Método | Caminho | Filtros (query string) | Token? |
+|---|---|---|---|
+| GET | `/` | | não |
+| POST | `/login` | | não |
+| POST | `/usuarios` | | não |
+| GET | `/tipos` | `nome` | sim |
+| GET | `/tipos/:id` | | sim |
+| POST | `/tipos` | | sim |
+| PUT | `/tipos/:id` | | sim |
+| DELETE | `/tipos/:id` | | sim |
+| GET | `/alvaras` | `requerente`, `tipoId`, `uf`, `ativo`, `dataInicio`, `dataFim`, `valorMin`, `valorMax` | sim |
+| GET | `/alvaras/:id` | | sim |
+| POST | `/alvaras` | | sim |
+| PUT | `/alvaras/:id` | | sim |
+| DELETE | `/alvaras/:id` | | sim |
+
+Os filtros podem ser combinados, por exemplo: `GET /alvaras?requerente=padaria&tipoId=1&ativo=true`.
+
+Exemplo de corpo para cadastrar um alvará:
+
+```json
+{
+  "requerente": "Padaria Trigo Bom Ltda",
+  "documento": "12.345.678/0001-90",
+  "tipoId": 1,
+  "valorTaxa": 350,
+  "dataEmissao": "2026-03-12",
+  "ativo": true,
+  "cep": "78550-100",
+  "logradouro": "Rua das Hortências",
+  "bairro": "Setor Comercial",
+  "uf": "MT",
+  "municipio": "Sinop"
+}
+```
 
 ## Estrutura
 
 ```
-src/
-├── components/
-│   ├── AppMenu.vue          menu lateral
-│   ├── AlvaraForm.vue       formulário de cadastro/edição (ViaCEP + IBGE)
-│   ├── AlvaraCard.vue       card usado na consulta
-│   ├── ConfirmDialog.vue    diálogo de confirmação
-│   └── FiltrosConsulta.vue  barra de filtros
-├── services/
-│   ├── storage.ts           leitura e gravação no localStorage
-│   ├── localidades.ts       chamadas ao ViaCEP e ao IBGE
-│   └── dadosIniciais.ts     alvarás de exemplo
-├── views/                   Início, Gerenciar e Consultar
-├── router/                  rotas
-└── types/                   tipos Alvara e Filtros
+backend/
+├── server.js            sobe o servidor
+├── index.js             app do Express (cors, json e rotas)
+├── schema.sql           cria o banco, as tabelas e dados de exemplo
+├── db/mysql.js          pool de conexões
+├── middlewares/         verifyToken
+├── routes/              authRoutes, tiposRoutes, alvarasRoutes
+└── controllers/         authController, tiposController, alvarasController
+
+frontend/src/
+├── components/          menu, formulários, card, filtros e diálogo de confirmação
+├── services/            api (axios com token), alvaras, tipos, localidades (ViaCEP/IBGE)
+├── stores/auth.ts       store do Pinia com login e logout
+├── router/              rotas e beforeEach
+├── views/               Login, Início, Alvarás, Consulta e Tipos
+└── types/               tipos do TypeScript
 ```
-
-## Tecnologias
-
-Vue 3, Vite, Vuetify 3, Vue Router, vee-validate e Axios.
-
-## Como executar
-
-É preciso ter o [Node.js](https://nodejs.org) instalado.
-
-```bash
-npm install
-npm run dev
-```
-
-Depois é só abrir o endereço que aparece no terminal (normalmente http://localhost:5173).
