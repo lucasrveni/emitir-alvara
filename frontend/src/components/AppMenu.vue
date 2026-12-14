@@ -6,6 +6,7 @@ const itens = [
   { titulo: 'Início', icone: 'mdi-home-outline', rota: '/' },
   { titulo: 'Gerenciar alvarás', icone: 'mdi-file-document-edit-outline', rota: '/alvaras' },
   { titulo: 'Consultar alvarás', icone: 'mdi-magnify', rota: '/consulta' },
+  { titulo: 'Tipos de alvará', icone: 'mdi-shape-outline', rota: '/tipos' },
 ]
 </script>
 
