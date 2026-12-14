@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { Filtros } from '@/types/filtros'
+import type { TipoAlvara } from '@/types/tipo'
 
 const props = defineProps<{
   modelValue: Filtros
-  tipos: string[]
+  tipos: TipoAlvara[]
   ufs: string[]
 }>()
 
@@ -34,21 +35,23 @@ function numero(valor: string | number) {
       <v-row dense>
         <v-col cols="12">
           <v-text-field
-            :model-value="modelValue.busca"
-            label="Buscar por requerente, CPF/CNPJ, tipo, endereço ou município"
+            :model-value="modelValue.requerente"
+            label="Buscar por requerente ou CPF/CNPJ"
             prepend-inner-icon="mdi-magnify"
             clearable
-            @update:model-value="alterar('busca', $event ?? '')"
+            @update:model-value="alterar('requerente', $event ?? '')"
           />
         </v-col>
 
         <v-col cols="12" sm="6" md="3">
           <v-select
-            :model-value="modelValue.tipo"
+            :model-value="modelValue.tipoId"
             :items="tipos"
+            item-title="nome"
+            item-value="id"
             label="Tipo de alvará"
             clearable
-            @update:model-value="alterar('tipo', $event)"
+            @update:model-value="alterar('tipoId', $event)"
           />
         </v-col>
         <v-col cols="12" sm="6" md="3">
@@ -56,7 +59,7 @@ function numero(valor: string | number) {
             :model-value="modelValue.uf"
             :items="ufs"
             label="Estado (UF)"
-            no-data-text="Nenhum estado cadastrado"
+            no-data-text="Nenhum estado carregado"
             clearable
             @update:model-value="alterar('uf', $event)"
           />

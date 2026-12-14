@@ -19,7 +19,7 @@ defineProps<{ alvara: Alvara }>()
 
     <v-card-text>
       <v-chip color="primary" size="small" variant="outlined" class="mb-3">
-        {{ alvara.tipo }}
+        {{ alvara.tipoNome }}
       </v-chip>
 
       <div class="dados">

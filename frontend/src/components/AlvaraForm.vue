@@ -2,13 +2,16 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useForm } from 'vee-validate'
 import { useDisplay } from 'vuetify'
-import { TIPOS_ALVARA, type Alvara, type NovoAlvara } from '@/types/alvara'
+import type { Alvara, NovoAlvara } from '@/types/alvara'
+import type { TipoAlvara } from '@/types/tipo'
 import { buscarCep, buscarEstados, buscarMunicipios, type Estado } from '@/services/localidades'
 import { hojeIso } from '@/utils/formatadores'
 
 const props = defineProps<{
   modelValue: boolean
   alvara: Alvara | null
+  tipos: TipoAlvara[]
+  salvando?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,7 +25,7 @@ const { mobile } = useDisplay()
 interface CamposFormulario {
   requerente: string
   documento: string
-  tipo: string | null
+  tipoId: number | null
   valorTaxa: number | null
   dataEmissao: string
   ativo: boolean
@@ -37,7 +40,7 @@ function valoresIniciais(): CamposFormulario {
   return {
     requerente: '',
     documento: '',
-    tipo: null,
+    tipoId: null,
     valorTaxa: null,
     dataEmissao: hojeIso(),
     ativo: true,
@@ -70,7 +73,7 @@ const { defineField, handleSubmit, resetForm, setFieldValue } = useForm<CamposFo
       if (numeros !== 11 && numeros !== 14) return 'Digite um CPF (11 números) ou CNPJ (14 números)'
       return true
     },
-    tipo: obrigatorio('Escolha o tipo de alvará'),
+    tipoId: obrigatorio('Escolha o tipo de alvará'),
     valorTaxa(valor: unknown) {
       if (!texto(valor)) return 'Informe o valor da taxa'
       const numero = Number(valor)
@@ -107,7 +110,7 @@ const vuetify = {
 
 const [requerente, requerenteProps] = defineField('requerente', vuetify)
 const [documento, documentoProps] = defineField('documento', vuetify)
-const [tipo, tipoProps] = defineField('tipo', vuetify)
+const [tipoId, tipoIdProps] = defineField('tipoId', vuetify)
 const [valorTaxa, valorTaxaProps] = defineField('valorTaxa', vuetify)
 const [dataEmissao, dataEmissaoProps] = defineField('dataEmissao', vuetify)
 const [ativo] = defineField('ativo')
@@ -206,7 +209,7 @@ watch(
     if (!aberto) return
     erroCep.value = ''
     if (props.alvara) {
-      const { id, ...dados } = props.alvara
+      const { id, tipoNome, ...dados } = props.alvara
       resetForm({ values: dados })
       carregarMunicipios(dados.uf)
     } else {
@@ -224,7 +227,7 @@ const salvar = handleSubmit(
     emit('salvar', {
       requerente: valores.requerente.trim(),
       documento: valores.documento.trim(),
-      tipo: valores.tipo ?? '',
+      tipoId: Number(valores.tipoId),
       valorTaxa: Number(valores.valorTaxa),
       dataEmissao: valores.dataEmissao,
       ativo: valores.ativo,
@@ -281,10 +284,13 @@ function fechar() {
             </v-col>
             <v-col cols="12" md="4">
               <v-select
-                v-model="tipo"
-                v-bind="tipoProps"
-                :items="TIPOS_ALVARA"
+                v-model="tipoId"
+                v-bind="tipoIdProps"
+                :items="tipos"
+                item-title="nome"
+                item-value="id"
                 label="Tipo de alvará"
+                no-data-text="Nenhum tipo cadastrado"
               />
             </v-col>
             <v-col cols="12" sm="6" md="4">
@@ -388,7 +394,14 @@ function fechar() {
       <v-card-actions class="pa-4">
         <v-spacer />
         <v-btn variant="text" @click="fechar">Cancelar</v-btn>
-        <v-btn color="primary" variant="flat" type="submit" form="form-alvara" prepend-icon="mdi-content-save">
+        <v-btn
+          color="primary"
+          variant="flat"
+          type="submit"
+          form="form-alvara"
+          prepend-icon="mdi-content-save"
+          :loading="salvando"
+        >
           Salvar
         </v-btn>
       </v-card-actions>
