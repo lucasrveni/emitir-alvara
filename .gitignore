@@ -6,3 +6,9 @@ dist
 !.vscode/extensions.json
 .idea
 *.log
+
+# variáveis de ambiente e chaves
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
